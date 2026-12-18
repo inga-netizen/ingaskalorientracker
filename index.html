@@ -1,0 +1,1366 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16a34a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Kalorien">
+<title>Kalorientracker</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root{--bg:#f3f4f6;--card:#fff;--text:#111;--muted:#6b7280;--border:#e5e7eb;--accent:#16a34a;--danger:#dc2626;--warnbg:#fef3c7;--input:#fff}
+  @media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#1a1d23;--text:#e5e7eb;--muted:#9ca3af;--border:#2d3139;--warnbg:#3a2f12;--input:#111318}}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);padding-bottom:90px}
+  header{background:var(--accent);color:#fff;padding:14px 18px;padding-top:max(14px,env(safe-area-inset-top))}
+  header h1{margin:0;font-size:1.25rem}
+  main{padding:12px;max-width:640px;margin:auto}
+  .tab{display:none}.tab.active{display:block}
+  .card{background:var(--card);border-radius:14px;padding:16px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  h2{font-size:1.05rem;margin:0 0 10px}
+  input,select,button,textarea{width:100%;padding:11px;margin:5px 0;border-radius:10px;border:1px solid var(--border);font-size:1rem;background:var(--input);color:var(--text);font-family:inherit}
+  textarea{resize:vertical}
+  textarea.code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.8rem;min-height:280px;white-space:pre;tab-size:2}
+  button,.filebtn{background:var(--accent);color:#fff;border:none;font-weight:600;cursor:pointer}
+  button.secondary,.filebtn.secondary{background:var(--border);color:var(--text)}
+  button.danger{background:var(--danger);color:#fff}
+  button:disabled{opacity:.6}
+  button.icon{width:auto;padding:4px 8px;margin:0 0 0 4px;background:transparent;color:var(--text);font-size:1rem}
+  button.icon.del{color:var(--danger)}
+  .filebtn{display:block;text-align:center;padding:11px;border-radius:10px;margin:5px 0;font-size:1rem}
+  .row{display:flex;gap:8px;align-items:center}.row>*{flex:1;min-width:0}
+  .big{font-size:2.2rem;font-weight:700;text-align:center;margin:6px 0}
+  .sub{text-align:center;color:var(--muted)}
+  .muted{color:var(--muted);font-size:.85rem}
+  .bar{height:14px;background:var(--border);border-radius:7px;overflow:hidden;margin:10px 0}
+  .bar div{height:100%;background:var(--accent);transition:width .4s}
+  .bar div.over{background:var(--danger)}
+  .bar.small{height:8px;margin:0}
+  .bar.blue div{background:#3b82f6}
+  .macro{display:grid;grid-template-columns:72px 1fr 90px;gap:8px;align-items:center;font-size:.85rem;margin:6px 0}
+  .macro span:last-child{text-align:right;color:var(--muted)}
+  ul{list-style:none;padding:0;margin:0}
+  li{display:flex;align-items:center;padding:9px 0;border-bottom:1px solid var(--border);gap:4px}
+  li:last-child{border-bottom:none}
+  .grow{flex:1;min-width:0;cursor:pointer}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{display:inline-flex;background:var(--border);border-radius:20px;overflow:hidden}
+  .chip button{width:auto;margin:0;padding:7px 11px;background:transparent;color:var(--text);font-weight:500;font-size:.85rem;border-radius:0}
+  .chip button.x{padding:7px 10px 7px 2px;color:var(--muted)}
+  .warn{background:var(--warnbg);padding:10px;border-radius:10px;margin:6px 0;font-size:.9rem}
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  .stat{background:var(--bg);border-radius:10px;padding:10px}
+  .stat span{display:block;font-size:.75rem;color:var(--muted)}
+  .chartbox{position:relative;height:240px}
+  #preview{max-width:100%;border-radius:10px;margin-top:8px;display:none}
+  .product{display:flex;gap:10px;align-items:center;margin:8px 0}
+  .product img{width:60px;height:60px;object-fit:contain;border-radius:8px;background:#fff}
+  #scanArea{display:none;margin-top:8px;border-radius:10px;overflow:hidden}
+  nav{position:fixed;bottom:0;left:0;right:0;display:flex;overflow-x:auto;background:var(--card);border-top:1px solid var(--border);padding-bottom:env(safe-area-inset-bottom);z-index:10}
+  nav button{flex:1 0 62px;background:none;color:var(--muted);border-radius:0;margin:0;padding:10px 2px;font-size:.72rem;font-weight:500;border:none}
+  nav button.active{color:var(--accent)}
+  label{font-size:.85rem;color:var(--muted)}
+  .check{display:flex;align-items:center;gap:8px;color:var(--text);font-size:.95rem;margin:6px 0}.check input{width:auto;margin:0}
+  details summary{cursor:pointer;font-weight:600;margin:6px 0}
+  pre{background:var(--bg);padding:10px;border-radius:8px;overflow:auto;font-size:.72rem;white-space:pre-wrap}
+  .plugin-item{flex-wrap:wrap}.plugin-item .warn{flex-basis:100%}
+  .seg{display:flex;gap:6px}.seg button{background:var(--border);color:var(--text)}.seg button.active{background:var(--accent);color:#fff}
+  #toast{position:fixed;left:50%;bottom:95px;transform:translateX(-50%) translateY(20px);background:#111;color:#fff;padding:10px 16px;border-radius:20px;opacity:0;transition:.3s;pointer-events:none;z-index:99;max-width:90%;text-align:center;font-size:.9rem}
+  #toast.show{opacity:1;transform:translateX(-50%)}
+</style>
+</head>
+<body>
+<header><h1>🍽️ Kalorientracker</h1></header>
+<main id="main">
+<div id="safeBanner" class="warn" style="display:none">🛟 Abgesicherter Modus – Plugins sind deaktiviert. <a href="./">Normal starten</a></div>
+
+<!-- ================= TAG ================= -->
+<section id="tab-tag" class="tab active">
+  <div class="card" id="setupCard" style="display:none">
+    <h2>👋 Willkommen! Noch kurz einrichten:</h2>
+    <ul id="setupList"></ul>
+    <div class="warn" id="installHint" style="display:none">📱 Tipp: Lege die App <b>zuerst</b> auf den Home-Bildschirm und richte sie dann dort ein. Auf dem iPhone haben Safari und das Home-Bildschirm-Symbol getrennte Daten.</div>
+  </div>
+  <div class="slot-top"></div>
+  <div class="card">
+    <div class="row">
+      <button class="secondary" id="dayPrev" style="flex:0 0 48px">◀</button>
+      <input type="date" id="dayPick">
+      <button class="secondary" id="dayNext" style="flex:0 0 48px">▶</button>
+    </div>
+    <div class="sub"><b id="dayTitle">Heute</b> <a href="#" id="dayToday" style="display:none">→ zu heute</a></div>
+    <div class="big" id="remaining">–</div>
+    <div class="sub" id="remainingLabel">kcal übrig</div>
+    <div class="bar"><div id="progress" style="width:0%"></div></div>
+    <div class="sub" id="sumText"></div>
+    <div id="macroText"></div>
+  </div>
+
+  <div class="card">
+    <h2>⚡ Schnell hinzufügen</h2>
+    <div id="quickList" class="chips"></div>
+  </div>
+
+  <div class="card">
+    <h2>🤖 KI-Analyse (Foto und/oder Beschreibung)</h2>
+    <div class="row">
+      <label class="filebtn secondary" for="photoCam">📷 Kamera</label>
+      <label class="filebtn secondary" for="photoGal">🖼️ Galerie</label>
+    </div>
+    <input type="file" id="photoCam" accept="image/*" capture="environment" hidden>
+    <input type="file" id="photoGal" accept="image/*" hidden>
+    <textarea id="photoHint" rows="2" placeholder="Optional bzw. ohne Foto: z. B. '2 Scheiben Vollkornbrot mit Butter und Käse' oder 'mit Olivenöl gebraten, ca. 300 g'"></textarea>
+    <button id="analyzeBtn">🤖 Mit KI analysieren</button>
+    <img id="preview" alt="Vorschau">
+    <div id="aiResult"></div>
+  </div>
+
+  <div class="card">
+    <h2>🔍 Barcode</h2>
+    <button id="scanBtn">📷 Barcode scannen</button>
+    <div class="row">
+      <input id="bcCode" inputmode="numeric" placeholder="oder Nummer eintippen">
+      <button id="bcSearch" class="secondary" style="flex:0 0 90px">Suchen</button>
+    </div>
+    <div id="scanArea"></div>
+    <div id="barcodeResult"></div>
+  </div>
+
+  <div class="card">
+    <h2>✍️ Manuell eintragen</h2>
+    <input id="mName" placeholder="Was hast du gegessen?">
+    <input id="mKcal" type="number" placeholder="Kalorien (kcal)">
+    <details><summary class="muted">Makros (optional)</summary>
+      <div class="row"><input id="mP" type="number" placeholder="Eiweiß g"><input id="mC" type="number" placeholder="KH g"><input id="mF" type="number" placeholder="Fett g"></div>
+    </details>
+    <button id="addMealBtn">Hinzufügen</button>
+  </div>
+
+  <div class="card">
+    <h2>🍽️ Gegessen</h2>
+    <ul id="mealList"></ul>
+    <p class="muted">Tippen = Kalorien ändern · ☆ = Favorit</p>
+  </div>
+
+  <div class="card">
+    <h2>💧 Wasser</h2>
+    <div class="sub" id="waterText"></div>
+    <div class="bar blue"><div id="waterBar"></div></div>
+    <div class="row">
+      <button class="secondary" data-ml="-250">−250</button>
+      <button data-ml="250">+250 ml</button>
+      <button data-ml="500">+500 ml</button>
+    </div>
+    <h2 style="margin-top:14px">👟 Schritte</h2>
+    <div class="sub" id="stepsText"></div>
+    <div class="bar"><div id="stepsBar"></div></div>
+    <div class="row"><input id="stepsIn" type="number" placeholder="Schritte heute"><button id="stepsSave" style="flex:0 0 110px">Speichern</button></div>
+  </div>
+  <div class="slot"></div>
+</section>
+
+<!-- ================= GEWICHT ================= -->
+<section id="tab-gewicht" class="tab">
+  <div class="slot-top"></div>
+  <div class="card">
+    <h2>⚖️ Gewicht eintragen</h2>
+    <div class="row"><input id="wDate" type="date"><input id="wKg" type="number" step="0.1" placeholder="kg"></div>
+    <button id="addWeightBtn">Speichern</button>
+    <p class="muted">Tipp: Morgens nach dem Aufstehen wiegen. Der grüne Trend glättet Wasserschwankungen.</p>
+  </div>
+  <div class="card">
+    <h2>📈 Verlauf</h2>
+    <div class="chartbox"><canvas id="weightChart"></canvas></div>
+    <div class="stat-grid" id="weightStats"></div>
+  </div>
+  <div class="card"><h2>Einträge</h2><ul id="weightList"></ul></div>
+  <div class="slot"></div>
+</section>
+
+<!-- ================= STATISTIK ================= -->
+<section id="tab-stats" class="tab">
+  <div class="slot-top"></div>
+  <div class="card">
+    <div class="seg" id="statsRange">
+      <button data-range="7">7 Tage</button><button data-range="30">30 Tage</button><button data-range="90">90 Tage</button>
+    </div>
+    <div class="chartbox" style="margin-top:10px"><canvas id="statsChart"></canvas></div>
+    <p class="muted">Tippe auf einen Balken, um den Tag zu öffnen.</p>
+    <div class="stat-grid" id="statsSummary"></div>
+  </div>
+  <div class="slot"></div>
+</section>
+
+<!-- ================= ZIEL ================= -->
+<section id="tab-ziel" class="tab">
+  <div class="slot-top"></div>
+  <div class="card">
+    <h2>🎯 Profil & Ziel</h2>
+    <label>Geschlecht</label>
+    <select id="pSex"><option value="m">Männlich</option><option value="f">Weiblich</option></select>
+    <div class="row">
+      <div><label>Geburtsjahr</label><input id="pBirth" type="number" placeholder="1995"></div>
+      <div><label>Größe (cm)</label><input id="pHeight" type="number" placeholder="178"></div>
+    </div>
+    <label>Aktivität (Alltag + Sport)</label>
+    <select id="pActivity">
+      <option value="1.2">Kaum aktiv (Bürojob, kein Sport)</option>
+      <option value="1.375">Leicht aktiv (1–3× Sport/Woche)</option>
+      <option value="1.55">Mäßig aktiv (3–5× Sport/Woche)</option>
+      <option value="1.725">Sehr aktiv (6–7× Sport/Woche)</option>
+      <option value="1.9">Extrem aktiv (körperliche Arbeit + Sport)</option>
+    </select>
+    <div class="row">
+      <div><label>Aktuelles Gewicht</label><input id="pCurW" type="number" step="0.1" placeholder="kg"></div>
+      <div><label>Zielgewicht (kg)</label><input id="pGoalW" type="number" step="0.1"></div>
+    </div>
+    <label>Zieldatum</label><input id="pGoalD" type="date">
+    <button id="saveProfileBtn">Speichern & berechnen</button>
+  </div>
+  <div class="card"><h2>📊 Dein Tagesbedarf</h2><div id="targetInfo"></div></div>
+  <div class="slot"></div>
+</section>
+
+<!-- ================= PLUGINS ================= -->
+<section id="tab-plugins" class="tab">
+  <div class="slot-top"></div>
+  <div class="card">
+    <h2>🤖 Neue Funktion mit KI erstellen</h2>
+    <p class="muted">Beschreibe, was die App zusätzlich können soll. Ist unten ein Plugin im Editor geöffnet, wird dieses stattdessen geändert.</p>
+    <textarea id="aiPluginDesc" rows="3" placeholder="z. B. 'Zeige einen Streak, wie viele Tage in Folge ich mein Kalorienziel eingehalten habe, mit Flammen-Emoji'"></textarea>
+    <button id="aiPluginBtn">✨ Plugin generieren</button>
+  </div>
+
+  <div class="card" id="pluginEditor" style="display:none">
+    <h2>✏️ Plugin-Editor</h2>
+    <input id="peName" placeholder="Name">
+    <textarea id="peCode" class="code" spellcheck="false"></textarea>
+    <div class="row">
+      <button id="peSave">💾 Speichern & neu laden</button>
+      <button id="peCancel" class="secondary">Schließen</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>🧩 Installierte Plugins</h2>
+    <ul id="pluginList"></ul>
+    <div class="row">
+      <button id="newPluginBtn" class="secondary">➕ Leeres Plugin</button>
+      <label class="filebtn secondary" for="importPluginFile">📂 .js importieren</label>
+    </div>
+    <input type="file" id="importPluginFile" accept=".js,.txt" hidden>
+    <p class="muted">Wenn ein Plugin die App kaputt macht: Adresse mit <b>?safe=1</b> öffnen, z. B. <a href="?safe=1">Abgesicherter Modus</a>.</p>
+  </div>
+
+  <div class="card">
+    <h2>📦 Vorlagen</h2>
+    <div id="templateList"></div>
+  </div>
+
+  <div class="card">
+    <details><summary>📖 Plugin-API (zum Kopieren in ChatGPT/Claude/Gemini)</summary>
+      <pre id="apiDoc"></pre>
+      <button class="secondary" id="copyDocBtn">📋 Doku + Anleitung kopieren</button>
+    </details>
+  </div>
+  <div class="slot"></div>
+</section>
+
+<!-- ================= MEHR ================= -->
+<section id="tab-mehr" class="tab">
+  <div class="slot-top"></div>
+  <div class="card">
+    <h2>🤖 KI-Anbieter</h2>
+    <select id="aiProvider">
+      <option value="gemini">Google Gemini (kostenlos)</option>
+      <option value="openai">OpenAI (ChatGPT, kostenpflichtig)</option>
+      <option value="anthropic">Anthropic (Claude, kostenpflichtig)</option>
+    </select>
+    <input id="aiKey" type="password" placeholder="API-Key hier einfügen">
+    <p class="muted" id="aiKeyHint"></p>
+    <label>Modell</label>
+    <input id="aiModelIn" list="modelList"><datalist id="modelList"></datalist>
+    <div class="row"><button id="saveAiBtn">Speichern</button><button id="testAiBtn" class="secondary">🔌 Testen</button></div>
+    <p class="muted">Keys bleiben nur auf diesem Gerät. Sie werden weder exportiert noch synchronisiert.</p>
+  </div>
+
+  <div class="card">
+    <h2>🎯 Tagesziele</h2>
+    <div class="row">
+      <div><label>Wasser (ml, leer = automatisch)</label><input id="waterGoalIn" type="number"></div>
+      <div><label>Schritte</label><input id="stepsGoalIn" type="number"></div>
+    </div>
+    <button id="saveGoalsBtn">Speichern</button>
+  </div>
+
+  <div class="card">
+    <h2>💾 Backup</h2>
+    <button class="secondary" id="exportBtn">Daten exportieren (.json)</button>
+    <label class="filebtn secondary" for="importFile">Daten importieren</label>
+    <input type="file" id="importFile" accept=".json,application/json" hidden>
+    <p class="muted">Tipp: Einmal pro Woche exportieren und z. B. in Google Drive / iCloud speichern. Importieren überschreibt die aktuellen Daten.</p>
+  </div>
+
+  <div class="card">
+    <details><summary>☁️ Cloud-Sync zwischen Geräten (optional, Supabase)</summary>
+    <input id="sbUrl" placeholder="Project URL (https://xxxx.supabase.co)">
+    <input id="sbKey" type="password" placeholder="anon public key">
+    <div class="row"><input id="syncId" placeholder="Sync-ID"><button id="genSyncId" class="secondary" style="flex:0 0 100px">Neu</button></div>
+    <p class="muted">Auf allen Geräten dieselbe Sync-ID eintragen. Sie ist wie ein Passwort – nicht teilen.</p>
+    <label class="check"><input type="checkbox" id="autoSync"> Automatisch synchronisieren</label>
+    <button id="saveSyncBtn">Speichern</button>
+    <div class="row"><button id="pushBtn" class="secondary">⬆️ Hochladen</button><button id="pullBtn" class="secondary">⬇️ Herunterladen</button></div>
+    <p class="muted" id="syncStatus"></p>
+    <p class="muted">SQL für Supabase (einmalig im SQL-Editor ausführen):</p>
+<pre>create table if not exists public.tracker_sync (
+  id text primary key,
+  data jsonb not null,
+  updated_at bigint not null
+);
+alter table public.tracker_sync enable row level security;
+
+create or replace function public.kt_pull(p_id text)
+returns table(data jsonb, updated_at bigint)
+language sql security definer set search_path = public as $$
+  select data, updated_at from tracker_sync where id = p_id;
+$$;
+
+create or replace function public.kt_push(p_id text, p_data jsonb, p_updated bigint)
+returns void
+language sql security definer set search_path = public as $$
+  insert into tracker_sync(id, data, updated_at)
+  values (p_id, p_data, p_updated)
+  on conflict (id) do update
+    set data = excluded.data, updated_at = excluded.updated_at;
+$$;
+
+grant execute on function public.kt_pull(text) to anon;
+grant execute on function public.kt_push(text, jsonb, bigint) to anon;</pre>
+    </details>
+  </div>
+
+  <div class="card">
+    <h2>ℹ️ App</h2>
+    <p class="muted">Version <span id="appVersion"></span></p>
+    <div class="row"><button class="secondary" id="reloadBtn">🔄 Neu laden</button><button class="secondary" id="clearCacheBtn">🧹 Cache leeren</button></div>
+    <button class="danger" id="resetBtn">🗑️ Alle Daten löschen</button>
+  </div>
+  <div class="slot"></div>
+</section>
+</main>
+
+<nav id="nav">
+  <button data-tab="tab-tag" class="active">🍽️<br>Tag</button>
+  <button data-tab="tab-gewicht">⚖️<br>Gewicht</button>
+  <button data-tab="tab-stats">📊<br>Statistik</button>
+  <button data-tab="tab-ziel">🎯<br>Ziel</button>
+  <button data-tab="tab-plugins">🧩<br>Plugins</button>
+  <button data-tab="tab-mehr">⚙️<br>Mehr</button>
+</nav>
+<div id="toast"></div>
+
+<!-- ================= PLUGIN-VORLAGEN ================= -->
+<script type="text/plain" id="tpl-empty">
+// @name 🧩 Mein Plugin
+// Dieser Code läuft beim Start der App. Doku: siehe "📖 Plugin-API".
+
+App.addCard({
+  id: 'mein-plugin',
+  tab: 'tag',               // tag | gewicht | stats | ziel | plugins | mehr
+  title: '🧩 Mein Plugin',
+  render(el) {
+    const zaehler = App.store.get('zaehler', 0);
+    el.innerHTML = `
+      <p>Du hast den Knopf ${zaehler}× gedrückt.</p>
+      <button class="mp-btn">Drück mich</button>`;
+    el.querySelector('.mp-btn').onclick = () => {
+      App.store.set('zaehler', zaehler + 1);
+      App.refresh();
+    };
+  }
+});
+</script>
+
+<script type="text/plain" id="tpl-fasting">
+// @name ⏱️ Intervallfasten-Timer
+const hours = () => App.store.get('hours', 16);
+
+App.addCard({
+  id: 'fasting', tab: 'tag', title: '⏱️ Intervallfasten', position: 'top',
+  render(el) {
+    const start = App.store.get('start', null);
+    el.innerHTML = `
+      <div class="big" id="fast-time">–</div>
+      <div class="sub" id="fast-info"></div>
+      <div class="row">
+        <select id="fast-hours">${[12,14,16,18,20,23].map(h => `<option value="${h}" ${h === hours() ? 'selected' : ''}>${h} Stunden</option>`).join('')}</select>
+        <button id="fast-btn">${start ? '⏹️ Beenden' : '▶️ Starten'}</button>
+      </div>`;
+    el.querySelector('#fast-hours').onchange = e => { App.store.set('hours', +e.target.value); tick(); };
+    el.querySelector('#fast-btn').onclick = () => { App.store.set('start', start ? null : Date.now()); App.refresh(); };
+    tick();
+  }
+});
+
+function tick() {
+  const t = document.getElementById('fast-time'), info = document.getElementById('fast-info');
+  if (!t) return;
+  const start = App.store.get('start', null);
+  if (!start) { t.textContent = 'Nicht aktiv'; info.textContent = `Ziel: ${hours()} Stunden`; return; }
+  const ms = Date.now() - start, h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60;
+  t.textContent = `${h}:${String(m).padStart(2, '0')} h`;
+  const rest = hours() * 3600000 - ms;
+  info.textContent = rest > 0 ? `noch ${Math.floor(rest / 3600000)} h ${Math.ceil(rest / 60000) % 60} min` : '🎉 Fastenziel erreicht!';
+}
+setInterval(tick, 30000);
+
+App.on('meal:added', () => { if (App.store.get('start', null)) { App.store.set('start', null); App.toast('⏱️ Fasten beendet'); } });
+</script>
+
+<script type="text/plain" id="tpl-training">
+// @name 🏋️ Trainingstage (+kcal Bonus)
+// Erhöht das Tagesziel an Trainingstagen. Tipp: Aktivität im Ziel-Tab dann auf "Kaum aktiv" stellen.
+App.addFilter('target', (target, ctx) => {
+  const days = App.store.get('days', {});
+  return days[ctx.date] ? target + App.store.get('bonus', 300) : target;
+});
+
+App.addCard({
+  id: 'training', tab: 'tag', title: '🏋️ Training',
+  render(el) {
+    const d = App.selectedDate(), days = App.store.get('days', {}), bonus = App.store.get('bonus', 300);
+    el.innerHTML = `
+      <label class="check"><input type="checkbox" id="train-chk" ${days[d] ? 'checked' : ''}> An diesem Tag trainiert (+${bonus} kcal)</label>
+      <div class="row"><label>Bonus kcal</label><input type="number" id="train-bonus" value="${bonus}"></div>`;
+    el.querySelector('#train-chk').onchange = e => {
+      const all = App.store.get('days', {});
+      if (e.target.checked) all[d] = true; else delete all[d];
+      App.store.set('days', all); App.refresh();
+    };
+    el.querySelector('#train-bonus').onchange = e => { App.store.set('bonus', +e.target.value || 0); App.refresh(); };
+  }
+});
+</script>
+
+<script type="text/plain" id="tpl-csv">
+// @name 📄 CSV-Export
+App.addCard({
+  id: 'csv', tab: 'mehr', title: '📄 CSV-Export',
+  render(el) {
+    el.innerHTML = `<div class="row"><button class="secondary" id="csv-meals">Mahlzeiten</button><button class="secondary" id="csv-weights">Gewicht</button></div>`;
+    const download = (rows, name) => {
+      const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' }));
+      a.download = name; a.click();
+    };
+    el.querySelector('#csv-meals').onclick = () => download(
+      [['Datum','Zeit','Name','kcal','Eiweiß','KH','Fett'], ...App.db.meals.map(m => [m.date, m.time, m.name, m.kcal, m.protein, m.carbs, m.fat])], 'mahlzeiten.csv');
+    el.querySelector('#csv-weights').onclick = () => download(
+      [['Datum','kg','Trend'], ...App.getWeights().map(w => [w.date, w.kg, w.trend])], 'gewicht.csv');
+  }
+});
+</script>
+
+<script>
+'use strict';
+/* =====================================================================
+   KALORIENTRACKER – Ein-Datei-Version
+   ===================================================================== */
+const VERSION = '2.1.0';
+const SAFE_MODE = new URLSearchParams(location.search).has('safe');
+
+// ---------- Helfer ----------
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const isoDate = d => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
+const todayStr = () => isoDate(new Date());
+const addDays = (s, n) => { const d = new Date(s + 'T12:00'); d.setDate(d.getDate() + n); return isoDate(d); };
+const fmtDate = (s, opt) => new Date(s + 'T12:00').toLocaleDateString('de-DE', opt);
+const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 86400000);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const round = (v, d = 0) => { const f = 10 ** d; return Math.round((+v || 0) * f) / f; };
+const signed = (v, d = 1) => (v > 0 ? '+' : '') + round(v, d).toLocaleString('de-DE');
+const stat = (l, v) => `<div class="stat"><span>${l}</span><b>${v}</b></div>`;
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+function toast(msg, ms = 2500) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), ms);
+}
+const _scripts = {};
+function loadScript(src) {
+  return _scripts[src] ||= new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = src; s.onload = res;
+    s.onerror = () => { delete _scripts[src]; rej(new Error('Konnte Script nicht laden: ' + src)); };
+    document.head.appendChild(s);
+  });
+}
+
+// ---------- App-Icon & Home-Bildschirm (alles in dieser Datei) ----------
+(function setupInstall() {
+  try {
+    const c = document.createElement('canvas'); c.width = c.height = 512;
+    const x = c.getContext('2d');
+    x.fillStyle = '#16a34a'; x.fillRect(0, 0, 512, 512);
+    x.fillStyle = '#fff'; x.beginPath(); x.arc(256, 266, 150, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#dcfce7'; x.beginPath(); x.arc(256, 266, 105, 0, Math.PI * 2); x.fill();
+    x.strokeStyle = '#16a34a'; x.lineWidth = 24; x.lineCap = 'round';
+    x.beginPath(); x.moveTo(256, 266); x.lineTo(256, 178); x.moveTo(256, 266); x.lineTo(318, 300); x.stroke();
+    const icon = c.toDataURL('image/png');
+    const link = (rel, href) => { const l = document.createElement('link'); l.rel = rel; l.href = href; document.head.appendChild(l); };
+    link('icon', icon); link('apple-touch-icon', icon);
+    const base = location.href.split(/[?#]/)[0];
+    const manifest = { name: 'Kalorientracker', short_name: 'Kalorien', start_url: base, scope: base.replace(/[^/]*$/, ''),
+      display: 'standalone', background_color: '#f3f4f6', theme_color: '#16a34a', lang: 'de',
+      icons: [{ src: icon, sizes: '512x512', type: 'image/png', purpose: 'any' }] };
+    link('manifest', 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(manifest)));
+  } catch (e) { console.warn(e); }
+})();
+
+// ---------- Datenhaltung ----------
+const DB_KEY = 'kt-db', SECRET_KEY = 'kt-secrets';
+function defaultDB() {
+  return { version: 2, updatedAt: 0, profile: null, weights: [], meals: [], favorites: [], days: {}, plugins: [], pluginData: {},
+    settings: { provider: 'gemini', models: { openai: 'gpt-4o', anthropic: 'claude-sonnet-4-5', gemini: 'gemini-2.5-flash' }, waterGoal: 0, stepsGoal: 10000, autoSync: false } };
+}
+function normalizeDB(d) {
+  const def = defaultDB(); d = d && typeof d === 'object' ? d : {};
+  return { ...def, ...d, settings: { ...def.settings, ...(d.settings || {}), models: { ...def.settings.models, ...(d.settings?.models || {}) } } };
+}
+function readJSON(k, def) { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } }
+function loadDB() {
+  let d = readJSON(DB_KEY, null);
+  if (!d) {
+    d = defaultDB();
+    d.profile = readJSON('profile', null); d.weights = readJSON('weights', []); d.meals = readJSON('meals', []);
+  }
+  return normalizeDB(d);
+}
+let db = loadDB();
+let secrets = { openai: '', anthropic: '', gemini: '', supabaseUrl: '', supabaseKey: '', syncId: '', ...readJSON(SECRET_KEY, {}) };
+if (!secrets.openai && localStorage.getItem('apiKey')) secrets.openai = localStorage.getItem('apiKey');
+
+function persist(touch = true) {
+  if (touch) db.updatedAt = Date.now();
+  try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) { toast('❌ Speichern fehlgeschlagen: ' + e.message, 5000); }
+  if (touch) Sync.schedule();
+}
+function saveSecrets() { localStorage.setItem(SECRET_KEY, JSON.stringify(secrets)); }
+function commit(render = true) { persist(); if (render) renderAll(); }
+
+// ---------- Events & Filter (für Plugins) ----------
+const Plugins = { cards: [], tabs: [], listeners: {}, filters: {}, errors: {} };
+function on(ev, fn) { (Plugins.listeners[ev] ||= []).push(fn); }
+function emit(ev, data) { (Plugins.listeners[ev] || []).forEach(fn => { try { fn(data); } catch (e) { console.error(e); } }); }
+function addFilter(name, fn) { (Plugins.filters[name] ||= []).push(fn); }
+function applyFilters(name, value, ctx) {
+  return (Plugins.filters[name] || []).reduce((v, fn) => {
+    try { const r = fn(v, ctx); return r === undefined ? v : r; } catch (e) { console.error(e); return v; }
+  }, value);
+}
+
+// ---------- Zustand ----------
+let selDate = todayStr(), activeTab = 'tab-tag', statsRange = 7;
+const charts = {};
+
+// ---------- Gewicht ----------
+function weightSeries() {
+  const s = [...db.weights].sort((a, b) => a.date.localeCompare(b.date));
+  let t = null, prev = null;
+  return s.map(w => {
+    if (t === null) t = w.kg;
+    else t += (1 - Math.pow(0.9, Math.max(1, daysBetween(prev, w.date)))) * (w.kg - t);
+    prev = w.date;
+    return { date: w.date, kg: w.kg, trend: round(t, 2) };
+  });
+}
+const currentWeight = () => { const s = weightSeries(); return s.length ? s.at(-1).trend : null; };
+function addWeight(date, kg) {
+  db.weights = db.weights.filter(w => w.date !== date);
+  db.weights.push({ date, kg: round(kg, 1) });
+  emit('weight:added', { date, kg }); commit();
+}
+function deleteWeight(date) { db.weights = db.weights.filter(w => w.date !== date); commit(); }
+const bmiLabel = b => b < 18.5 ? 'Untergewicht' : b < 25 ? 'Normal' : b < 30 ? 'Übergewicht' : 'Adipositas';
+
+// ---------- Kalorienbedarf ----------
+function calcTarget(date = selDate) {
+  const p = db.profile, w = currentWeight();
+  if (!p || !w) return null;
+  const age = new Date().getFullYear() - p.birthYear;
+  const bmr = 10 * w + 6.25 * p.height - 5 * age + (p.sex === 'm' ? 5 : -161);
+  const tdee = bmr * p.activity;
+  const days = daysBetween(todayStr(), p.goalDate);
+  const diffKg = w - p.goalWeight;
+  const minKcal = p.sex === 'm' ? 1500 : 1200;
+  const warnings = [];
+  let base = tdee, weeklyKg = 0;
+
+  if (days <= 0) warnings.push('📅 Dein Zieldatum ist erreicht. Lege ein neues Ziel fest – bis dahin gilt dein Erhaltungsbedarf.');
+  else if (Math.abs(diffKg) >= 0.1) {
+    weeklyKg = diffKg / days * 7;
+    base = tdee - diffKg * 7700 / days;
+    if (weeklyKg > w * 0.01) warnings.push(`⚠️ Das wären ${weeklyKg.toFixed(2)} kg/Woche – empfohlen sind max. ca. ${(w * 0.01).toFixed(1)} kg (1 % des Körpergewichts).`);
+    if (weeklyKg < -0.5) warnings.push('⚠️ Mehr als ca. 0,5 kg Zunahme pro Woche führt meist zu viel Fettaufbau.');
+    if (base < minKcal) {
+      const possible = tdee - minKcal;
+      if (possible > 0) warnings.push(`⚠️ Das Ziel würde unter ${minKcal} kcal/Tag erfordern. Begrenzt auf ${minKcal} kcal. Realistisches Zieldatum: <b>${fmtDate(addDays(todayStr(), Math.ceil(diffKg * 7700 / possible)))}</b>.`);
+      else warnings.push(`⚠️ Dein Bedarf liegt bereits nahe ${minKcal} kcal – mehr Bewegung hilft hier mehr als weniger Essen.`);
+      base = minKcal;
+    }
+  }
+  const target = Math.round(applyFilters('target', base, { date, tdee, bmr, weight: w }));
+  const protein = Math.round(w * (diffKg > 0 ? 1.8 : 1.6));
+  const fat = Math.round(target * 0.28 / 9);
+  const carbs = Math.max(0, Math.round((target - protein * 4 - fat * 9) / 4));
+  return { w, age, bmr, tdee, days, diffKg, weeklyKg, base: Math.round(base), target, protein, fat, carbs, warnings };
+}
+
+// ---------- Mahlzeiten, Favoriten, Tagesdaten ----------
+const mealsOn = date => db.meals.filter(m => m.date === date);
+const sumMeals = list => list.reduce((s, m) => ({ kcal: s.kcal + (+m.kcal || 0), protein: s.protein + (+m.protein || 0), carbs: s.carbs + (+m.carbs || 0), fat: s.fat + (+m.fat || 0) }), { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+
+function addMeal(m, date = selDate) {
+  m = applyFilters('meal', { ...m }, { date });
+  if (!m) return null;
+  const meal = { id: uid(), date, time: date === todayStr() ? new Date().toTimeString().slice(0, 5) : '',
+    name: String(m.name || 'Mahlzeit').trim(), kcal: Math.round(+m.kcal || 0),
+    protein: round(m.protein, 1), carbs: round(m.carbs, 1), fat: round(m.fat, 1), source: m.source || 'manuell' };
+  db.meals.push(meal); emit('meal:added', meal); commit();
+  toast(`✅ ${meal.name} (${meal.kcal} kcal)`);
+  return meal;
+}
+function deleteMeal(id) { const m = db.meals.find(x => x.id == id); db.meals = db.meals.filter(x => x.id != id); emit('meal:deleted', m); commit(); }
+function editMeal(id) {
+  const m = db.meals.find(x => x.id == id); if (!m) return;
+  const v = prompt(`Kalorien für "${m.name}":`, m.kcal); if (v === null) return;
+  const k = parseInt(v); if (!isNaN(k)) { m.kcal = k; commit(); }
+}
+const favKey = n => String(n).trim().toLowerCase();
+const isFav = name => db.favorites.some(f => favKey(f.name) === favKey(name));
+function toggleFavById(id) {
+  const m = db.meals.find(x => x.id == id); if (!m) return;
+  if (isFav(m.name)) db.favorites = db.favorites.filter(f => favKey(f.name) !== favKey(m.name));
+  else db.favorites.push({ id: uid(), name: m.name, kcal: m.kcal, protein: m.protein || 0, carbs: m.carbs || 0, fat: m.fat || 0 });
+  commit();
+}
+function removeFav(id) { db.favorites = db.favorites.filter(f => f.id !== id); commit(); }
+function frequentMeals() {
+  const since = addDays(todayStr(), -60), map = {};
+  db.meals.filter(m => m.date >= since).forEach(m => { (map[favKey(m.name)] ||= { ...m, count: 0 }).count++; });
+  return Object.values(map).filter(m => m.count >= 2 && !isFav(m.name)).sort((a, b) => b.count - a.count).slice(0, 6);
+}
+function quickAdd(type, ref) {
+  const s = type === 'fav' ? db.favorites.find(f => f.id === ref) : frequentMeals()[ref];
+  if (s) addMeal({ name: s.name, kcal: s.kcal, protein: s.protein, carbs: s.carbs, fat: s.fat, source: 'schnell' });
+}
+const getDay = (date = selDate) => ({ water: 0, steps: 0, ...(db.days[date] || {}) });
+function setDay(patch, date = selDate) { db.days[date] = { ...getDay(date), ...patch }; emit('day:changed', { date, ...db.days[date] }); commit(); }
+const waterGoal = () => db.settings.waterGoal || (currentWeight() ? Math.round(currentWeight() * 35 / 250) * 250 : 2500);
+function setDate(d) { selDate = d; emit('date:changed', d); renderAll(); }
+
+// ---------- KI (Gemini / OpenAI / Claude) ----------
+const AI = {
+  providers: {
+    gemini: { label: 'Gemini', models: ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro'], hint: 'Kostenlos: Key unter <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a> erstellen. <b>Keine Abrechnung aktivieren</b> – dann bleibt es garantiert gratis.' },
+    openai: { label: 'OpenAI', models: ['gpt-4o', 'gpt-4o-mini', 'gpt-4.1', 'gpt-4.1-mini'], hint: 'Key unter <a href="https://platform.openai.com/api-keys" target="_blank">platform.openai.com</a> (Guthaben nötig).' },
+    anthropic: { label: 'Claude', models: ['claude-sonnet-4-5', 'claude-haiku-4-5', 'claude-opus-4-1'], hint: 'Key unter <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a> (Guthaben nötig).' }
+  },
+  async ask({ system = '', prompt = '', image = null, json = false, maxTokens = 2048 } = {}) {
+    const provider = db.settings.provider, key = secrets[provider], model = db.settings.models[provider];
+    if (!key) throw new Error(`Kein API-Key für ${AI.providers[provider].label} – bitte unter ⚙️ Mehr eintragen.`);
+    let mime = 'image/jpeg', b64 = null;
+    if (image) { const m = image.match(/^data:(.*?);base64,(.*)$/); mime = m[1]; b64 = m[2]; }
+    let res, data;
+
+    if (provider === 'gemini') {
+      const parts = [{ text: prompt }];
+      if (image) parts.push({ inline_data: { mime_type: mime, data: b64 } });
+      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
+          contents: [{ role: 'user', parts }], generationConfig: json ? { responseMimeType: 'application/json' } : {} })
+      });
+      data = await res.json();
+      if (!res.ok) {
+        if (res.status === 429) throw new Error('Gratis-Limit erreicht. Später erneut versuchen oder unter ⚙️ Mehr das Modell gemini-2.5-flash-lite wählen.');
+        throw new Error(data.error?.message || 'Gemini-Fehler');
+      }
+      return (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+    }
+    if (provider === 'openai') {
+      const content = [{ type: 'text', text: prompt }];
+      if (image) content.push({ type: 'image_url', image_url: { url: image } });
+      res = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+        body: JSON.stringify({ model, messages: [...(system ? [{ role: 'system', content: system }] : []), { role: 'user', content }],
+          ...(json ? { response_format: { type: 'json_object' } } : {}) })
+      });
+      data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || 'OpenAI-Fehler');
+      return data.choices[0].message.content;
+    }
+    if (provider === 'anthropic') {
+      const content = [];
+      if (image) content.push({ type: 'image', source: { type: 'base64', media_type: mime, data: b64 } });
+      content.push({ type: 'text', text: prompt });
+      res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+        body: JSON.stringify({ model, max_tokens: maxTokens, ...(system ? { system } : {}), messages: [{ role: 'user', content }] })
+      });
+      data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || 'Claude-Fehler');
+      return data.content.filter(b => b.type === 'text').map(b => b.text).join('');
+    }
+    throw new Error('Unbekannter Anbieter');
+  }
+};
+function parseJSON(text) {
+  try { return JSON.parse(text); }
+  catch { const m = String(text).match(/\{[\s\S]*\}/); if (m) return JSON.parse(m[0]); throw new Error('KI-Antwort war kein gültiges JSON.'); }
+}
+function resizeImage(file, max = 1024) {
+  return new Promise((resolve, reject) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const s = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = img.width * s; c.height = img.height * s;
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); resolve(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = reject; img.src = url;
+  });
+}
+
+const FOOD_PROMPT = `Du bist ein erfahrener Ernährungsberater. Analysiere die Mahlzeit (Foto und/oder Beschreibung).
+1. Erkenne jede einzelne Komponente.
+2. Schätze die Portionsgröße in Gramm. Nutze Teller, Besteck und Hände als Größenreferenz.
+3. Berücksichtige versteckte Kalorien (Öl, Butter, Soßen, Dressing).
+4. Ist eine Nährwerttabelle oder Verpackung zu sehen, nutze deren Angaben.
+5. Berechne Kalorien und Makronährstoffe mit üblichen Nährwerttabellen.
+Antworte NUR mit JSON in diesem Format:
+{"name":"kurzer deutscher Name","items":[{"name":"...","grams":0,"kcal":0}],"kcal":0,"protein":0,"carbs":0,"fat":0,"confidence":"niedrig|mittel|hoch","notes":"kurzer Hinweis zu Unsicherheiten"}
+Wenn kein Essen erkennbar ist, setze kcal auf 0 und erkläre es in notes.`;
+
+let photoFile = null;
+['photoCam', 'photoGal'].forEach(id => $(id).onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  photoFile = f; $('preview').src = URL.createObjectURL(f); $('preview').style.display = 'block'; $('aiResult').innerHTML = '';
+});
+$('analyzeBtn').onclick = async () => {
+  const hint = $('photoHint').value.trim();
+  if (!photoFile && !hint) return toast('Foto aufnehmen oder Mahlzeit beschreiben.');
+  const btn = $('analyzeBtn'); btn.disabled = true; btn.textContent = '⏳ Analysiere...';
+  try {
+    const image = photoFile ? await resizeImage(photoFile) : null;
+    const text = await AI.ask({ system: FOOD_PROMPT, json: true, image,
+      prompt: (image ? 'Analysiere diese Mahlzeit auf dem Foto.' : 'Schätze die Nährwerte dieser beschriebenen Mahlzeit.') + (hint ? '\nInfo vom Nutzer: ' + hint : '') });
+    showAiResult(parseJSON(text));
+  } catch (e) { $('aiResult').innerHTML = `<div class="warn">Fehler: ${esc(e.message)}</div>`; }
+  finally { btn.disabled = false; btn.textContent = '🤖 Mit KI analysieren'; }
+};
+function showAiResult(r) {
+  const items = Array.isArray(r.items) ? r.items : [];
+  $('aiResult').innerHTML = `
+    ${items.length ? `<ul style="margin-top:10px">${items.map(i => `<li><span class="grow">${esc(i.name)} <span class="muted">(${esc(i.grams)} g)</span></span><span>${esc(i.kcal)} kcal</span></li>`).join('')}</ul>` : ''}
+    <p class="muted">Sicherheit: ${esc(r.confidence || '?')}${r.notes ? ' · ' + esc(r.notes) : ''}</p>
+    <input id="aiName" value="${esc(r.name || 'Mahlzeit')}">
+    <div class="row"><div><label>kcal</label><input id="aiKcal" type="number" value="${Math.round(r.kcal || 0)}"></div>
+      <div><label>Eiweiß g</label><input id="aiP" type="number" value="${Math.round(r.protein || 0)}"></div></div>
+    <div class="row"><div><label>Kohlenh. g</label><input id="aiC" type="number" value="${Math.round(r.carbs || 0)}"></div>
+      <div><label>Fett g</label><input id="aiF" type="number" value="${Math.round(r.fat || 0)}"></div></div>
+    <label class="check"><input type="checkbox" id="aiFav"> Als Favorit speichern</label>
+    <button id="aiAddBtn">✅ Eintragen</button>`;
+  $('aiAddBtn').onclick = () => {
+    const m = { name: $('aiName').value, kcal: +$('aiKcal').value, protein: +$('aiP').value, carbs: +$('aiC').value, fat: +$('aiF').value, source: 'ki' };
+    if ($('aiFav').checked && !isFav(m.name)) db.favorites.push({ id: uid(), ...m });
+    addMeal(m);
+    $('aiResult').innerHTML = ''; $('preview').style.display = 'none'; photoFile = null;
+    $('photoCam').value = ''; $('photoGal').value = ''; $('photoHint').value = '';
+  };
+}
+
+// ---------- Barcode (OpenFoodFacts) ----------
+const QR_URL = 'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js';
+let scanner = null, scanDone = false;
+$('scanBtn').onclick = async () => {
+  if (scanner) return stopScan();
+  try {
+    await loadScript(QR_URL);
+    $('scanArea').style.display = 'block'; $('scanBtn').textContent = '⏹️ Scan abbrechen'; scanDone = false;
+    const F = Html5QrcodeSupportedFormats;
+    scanner = new Html5Qrcode('scanArea', { formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E], verbose: false });
+    await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 260, height: 140 } },
+      code => { if (scanDone) return; scanDone = true; stopScan(); lookupBarcode(code); }, () => {});
+  } catch (e) { stopScan(); toast('Kamera-Fehler: ' + (e?.message || e), 4000); }
+};
+async function stopScan() {
+  const s = scanner; scanner = null;
+  if (s) { try { await s.stop(); s.clear(); } catch {} }
+  $('scanArea').style.display = 'none'; $('scanBtn').textContent = '📷 Barcode scannen';
+}
+$('bcSearch').onclick = () => lookupBarcode($('bcCode').value);
+async function lookupBarcode(code) {
+  code = String(code).replace(/\D/g, ''); if (!code) return;
+  $('barcodeResult').innerHTML = `<p class="muted">⏳ Suche ${code}...</p>`;
+  try {
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_de,brands,nutriments,serving_quantity,image_front_small_url`);
+    const d = await r.json();
+    if (d.status !== 1 || !d.product) throw new Error(`Produkt ${code} nicht gefunden. Tipp: Nährwerttabelle fotografieren und KI-Analyse nutzen.`);
+    showProduct(d.product);
+  } catch (e) { $('barcodeResult').innerHTML = `<div class="warn">${esc(e.message)}</div>`; }
+}
+function showProduct(p) {
+  const n = p.nutriments || {};
+  const kcal100 = n['energy-kcal_100g'] ?? (n['energy_100g'] != null ? n['energy_100g'] / 4.184 : null);
+  const name = [p.product_name_de || p.product_name, (p.brands || '').split(',')[0]].filter(Boolean).join(' – ') || 'Produkt';
+  if (kcal100 == null) { $('barcodeResult').innerHTML = `<div class="warn">${esc(name)}: keine Kalorienangaben vorhanden.</div>`; return; }
+  const per = { protein: n.proteins_100g || 0, carbs: n.carbohydrates_100g || 0, fat: n.fat_100g || 0 };
+  $('barcodeResult').innerHTML = `
+    <div class="product">${p.image_front_small_url ? `<img src="${esc(p.image_front_small_url)}" alt="">` : ''}
+      <div><b>${esc(name)}</b><br><span class="muted">pro 100 g: ${Math.round(kcal100)} kcal · E ${round(per.protein, 1)} · K ${round(per.carbs, 1)} · F ${round(per.fat, 1)} g</span></div></div>
+    <label>Menge (g / ml)</label><input id="bcGrams" type="number" value="${Math.round(p.serving_quantity) || 100}">
+    <div class="big" id="bcKcal"></div>
+    <div class="row"><button id="bcAdd">✅ Eintragen</button><button id="bcFav" class="secondary">⭐ Favorit</button></div>`;
+  const calc = () => { const g = +$('bcGrams').value || 0, f = g / 100;
+    return { name: `${name} (${g} g)`, kcal: Math.round(kcal100 * f), protein: round(per.protein * f, 1), carbs: round(per.carbs * f, 1), fat: round(per.fat * f, 1), source: 'barcode' }; };
+  const upd = () => $('bcKcal').textContent = calc().kcal + ' kcal';
+  $('bcGrams').oninput = upd; upd();
+  $('bcAdd').onclick = () => { addMeal(calc()); $('barcodeResult').innerHTML = ''; $('bcCode').value = ''; };
+  $('bcFav').onclick = () => { const m = calc(); if (!isFav(m.name)) { db.favorites.push({ id: uid(), ...m }); commit(); } toast('⭐ Als Favorit gespeichert'); };
+}
+
+// ---------- Cloud-Sync (Supabase, optional) ----------
+const Sync = {
+  timer: null,
+  ready: () => !!(secrets.supabaseUrl && secrets.supabaseKey && secrets.syncId),
+  async rpc(fn, body) {
+    const r = await fetch(`${secrets.supabaseUrl.replace(/\/$/, '')}/rest/v1/rpc/${fn}`, {
+      method: 'POST', headers: { apikey: secrets.supabaseKey, Authorization: 'Bearer ' + secrets.supabaseKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body) });
+    const t = await r.text();
+    if (!r.ok) throw new Error(t || r.statusText);
+    return t ? JSON.parse(t) : null;
+  },
+  schedule() {
+    if (!db.settings.autoSync || !this.ready()) return;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.push().catch(e => this.status('❌ ' + e.message)), 2000);
+  },
+  async push() {
+    await this.rpc('kt_push', { p_id: secrets.syncId, p_data: db, p_updated: db.updatedAt });
+    localStorage.setItem('kt-lastPush', db.updatedAt);
+    this.status('✅ Hochgeladen ' + new Date().toLocaleTimeString('de-DE'));
+  },
+  async pull(force = false) {
+    const rows = await this.rpc('kt_pull', { p_id: secrets.syncId });
+    const row = Array.isArray(rows) ? rows[0] : null;
+    if (!row) { this.status('Noch keine Daten in der Cloud.'); return false; }
+    if (!force && +row.updated_at <= db.updatedAt) { this.status('✅ Lokale Daten sind aktuell.'); return false; }
+    const pluginsBefore = JSON.stringify(db.plugins);
+    db = normalizeDB(row.data); db.updatedAt = +row.updated_at; persist(false);
+    localStorage.setItem('kt-lastPush', db.updatedAt);
+    this.status('✅ Heruntergeladen ' + new Date().toLocaleTimeString('de-DE'));
+    if (JSON.stringify(db.plugins) !== pluginsBefore) { location.reload(); return true; }
+    fillProfile(); fillSettings(); renderAll(); return true;
+  },
+  async auto() {
+    if (!db.settings.autoSync || !this.ready()) return;
+    try {
+      const pulled = await this.pull();
+      if (!pulled && db.updatedAt > +(localStorage.getItem('kt-lastPush') || 0)) await this.push();
+    } catch (e) { this.status('❌ Sync: ' + e.message); }
+  },
+  status(t) { const el = $('syncStatus'); if (el) el.textContent = t; }
+};
+
+// ---------- Plugin-System ----------
+const API_DOC = `App.version / App.pluginId
+App.db → alle Daten (lesen; nach Änderungen App.save() aufrufen)
+  .profile {sex:'m'|'f', birthYear, height, activity, goalWeight, goalDate}
+  .meals [{id, date:'JJJJ-MM-TT', time:'HH:MM', name, kcal, protein, carbs, fat, source}]
+  .weights [{date, kg}]   .favorites [{id,name,kcal,protein,carbs,fat}]
+  .days {'JJJJ-MM-TT': {water, steps, ...eigene Felder}}
+App.today() → 'JJJJ-MM-TT'
+App.selectedDate() → im Tag-Tab gewähltes Datum   App.setDate(datum)
+App.addDays(datum, n) → Datum verschieben          App.fmtDate(datum, optionen?) → '31.12.2025'
+App.getMeals(datum?) → Mahlzeiten eines Tages      App.sumMeals(liste) → {kcal,protein,carbs,fat}
+App.addMeal({name, kcal, protein?, carbs?, fat?}, datum?)    App.deleteMeal(id)
+App.getWeights() → [{date, kg, trend}] sortiert, trend = geglättetes Gewicht
+App.addWeight(datum, kg)
+App.getTarget(datum?) → {target, base, tdee, bmr, protein, carbs, fat, w, days, weeklyKg, warnings} oder null
+App.getDay(datum?) → {water, steps, ...}            App.setDay({feld: wert}, datum?)
+App.store.get(key, default) / App.store.set(key, wert) → eigener, gesicherter Plugin-Speicher
+   (set speichert ohne Neuzeichnen → danach ggf. App.refresh())
+App.addCard({id, tab, title, render(el), order?, position?})
+   tab: 'tag'|'gewicht'|'stats'|'ziel'|'plugins'|'mehr'|ID eines eigenen Tabs
+   position: 'bottom' (Standard) | 'top'; order: Zahl für Reihenfolge
+   render(el) wird bei JEDER Aktualisierung des sichtbaren Tabs aufgerufen → el.innerHTML neu setzen,
+   Event-Handler danach über el.querySelector anhängen.
+App.addTab({id, icon, title, render(el)}) → eigener Tab in der Navigation
+App.on(event, fn) – Events: 'meal:added', 'meal:deleted', 'weight:added', 'day:changed',
+   'date:changed', 'tab:changed', 'render'      App.emit(event, daten)
+App.addFilter(name, fn(wert, ctx) → neuer Wert)
+   'target': Tagesziel ändern, ctx = {date, tdee, bmr, weight}
+   'meal':   Mahlzeit vor dem Speichern ändern (null zurückgeben = verwerfen)
+App.ai.ask({system?, prompt, image?: DataURL, json?: bool}) → Promise<string> (eingestellter KI-Anbieter)
+App.ai.parseJSON(text)   App.ai.resizeImage(file) → Promise<DataURL>
+App.refresh() → UI neu zeichnen     App.save() → App.db speichern + neu zeichnen
+App.toast(text)   App.esc(text) → HTML-escapen   App.loadScript(url) → Promise
+App.chart(canvas, chartJsConfig) → Chart.js-Diagramm (ersetzt ein vorhandenes auf dem Canvas)
+CSS-Klassen: card, row (Flex-Zeile), big, sub, muted, warn, bar (<div class="bar"><div style="width:50%"></div></div>),
+   chips/chip, secondary/danger (Buttons), icon, check (Checkbox-Label), stat-grid + stat, chartbox (Container für Canvas)`;
+
+const PLUGIN_SYSTEM_PROMPT = `Du bist ein erfahrener JavaScript-Entwickler und schreibst Plugins für eine private Kalorientracker-Web-App (Vanilla JS, kein Framework, kein Build).
+Antworte NUR mit dem JavaScript-Code – kein Markdown, keine Code-Fences, keine Erklärungen außerhalb von Kommentaren.
+Erste Zeile: // @name <Emoji> <kurzer deutscher Name>
+Der Code läuft in einer async-Funktion mit dem Parameter App (top-level await erlaubt).
+Regeln:
+- Nur die dokumentierte API und Standard-Browser-APIs verwenden.
+- Daten ausschließlich über App.store speichern.
+- render(el) wird oft aufgerufen: dort el.innerHTML neu setzen und Handler danach anhängen. Keine Timer in render.
+- Timer/Intervalle nur auf oberster Ebene; DOM-IDs immer mit eindeutigem Plugin-Präfix.
+- Endlosschleifen vermeiden: in render und im 'render'-Event niemals App.save() oder App.refresh() aufrufen.
+- Texte auf Deutsch, vorhandene CSS-Klassen nutzen, mobilfreundlich.
+- Externe Bibliotheken nur per await App.loadScript('https://cdn.jsdelivr.net/...').
+API:
+${API_DOC}`;
+
+function makeAPI(pluginId) {
+  return {
+    version: VERSION, pluginId,
+    get db() { return db; },
+    today: todayStr, selectedDate: () => selDate, setDate, addDays, fmtDate,
+    getMeals: (d = selDate) => mealsOn(d), sumMeals, addMeal, deleteMeal,
+    getWeights: weightSeries, addWeight,
+    getTarget: (d = selDate) => calcTarget(d),
+    getDay: (d = selDate) => getDay(d), setDay,
+    store: {
+      get: (k, def) => db.pluginData[pluginId]?.[k] ?? def,
+      set: (k, v) => { (db.pluginData[pluginId] ||= {})[k] = v; persist(); }
+    },
+    addCard: o => addCard(pluginId, o), addTab: o => addTab(pluginId, o),
+    on, emit, addFilter,
+    ai: { ask: o => AI.ask(o), parseJSON, resizeImage },
+    refresh: renderAll, save: () => commit(), toast, esc, loadScript,
+    chart: (canvas, cfg) => { Chart.getChart(canvas)?.destroy(); return new Chart(canvas, cfg); }
+  };
+}
+function addCard(pluginId, o) {
+  if (!o || typeof o.render !== 'function') throw new Error('addCard braucht eine render-Funktion');
+  const tabId = String(o.tab || 'tag').startsWith('tab-') ? o.tab : 'tab-' + (o.tab || 'tag');
+  const slot = document.querySelector(`#${tabId} .${o.position === 'top' ? 'slot-top' : 'slot'}`);
+  if (!slot) throw new Error('Unbekannter Tab: ' + o.tab);
+  const el = document.createElement('div');
+  el.className = 'card plugin-card'; el.dataset.order = o.order ?? 100;
+  el.innerHTML = (o.title ? `<h2>${esc(o.title)}</h2>` : '') + '<div class="pc-body"></div>';
+  slot.insertBefore(el, [...slot.children].find(c => +c.dataset.order > +el.dataset.order) || null);
+  const card = { pluginId, tabId, el, body: el.querySelector('.pc-body'), render: o.render, id: o.id || uid() };
+  Plugins.cards.push(card); return card;
+}
+function addTab(pluginId, o) {
+  if (!o?.id) throw new Error('addTab braucht eine id');
+  const id = 'tab-' + o.id;
+  if ($(id)) throw new Error('Tab existiert bereits: ' + o.id);
+  const sec = document.createElement('section'); sec.id = id; sec.className = 'tab';
+  sec.innerHTML = '<div class="slot-top"></div><div class="tab-body"></div><div class="slot"></div>';
+  $('main').appendChild(sec);
+  const b = document.createElement('button'); b.dataset.tab = id;
+  b.innerHTML = `${esc(o.icon || '🧩')}<br>${esc(o.title || o.id)}`;
+  $('nav').insertBefore(b, $('nav').querySelector('[data-tab="tab-plugins"]'));
+  const tab = { pluginId, id, body: sec.querySelector('.tab-body'), render: o.render };
+  Plugins.tabs.push(tab); return tab;
+}
+function safeRender(fn, el, pid) {
+  try { const r = fn(el); if (r?.catch) r.catch(e => showPluginErr(el, pid, e)); }
+  catch (e) { showPluginErr(el, pid, e); }
+}
+function showPluginErr(el, pid, e) { console.error(e); el.innerHTML = `<div class="warn">Plugin-Fehler: ${esc(e.message)}</div>`; Plugins.errors[pid] = e.message; }
+
+const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+async function loadPlugins() {
+  if (SAFE_MODE) return;
+  for (const p of db.plugins.filter(p => p.enabled)) {
+    try { await new AsyncFunction('App', p.code + `\n//# sourceURL=plugin-${p.id}.js`)(makeAPI(p.id)); }
+    catch (e) { Plugins.errors[p.id] = e.message; console.error('Plugin-Fehler', p.name, e); }
+  }
+}
+
+let editingId = null;
+const TEMPLATES = [
+  { id: 'tpl-fasting', name: '⏱️ Intervallfasten-Timer', desc: 'Timer mit Fastenziel, endet automatisch beim Essen' },
+  { id: 'tpl-training', name: '🏋️ Trainingstage', desc: 'Mehr Kalorien an Trainingstagen' },
+  { id: 'tpl-csv', name: '📄 CSV-Export', desc: 'Mahlzeiten & Gewicht für Excel exportieren' }
+];
+function renderPluginManager() {
+  $('pluginList').innerHTML = db.plugins.length ? db.plugins.map(p => `
+    <li class="plugin-item">
+      <label class="check grow"><input type="checkbox" ${p.enabled ? 'checked' : ''} onchange="togglePlugin('${p.id}', this.checked)"> ${esc(p.name)}</label>
+      <button class="icon" onclick="editPlugin('${p.id}')" title="Bearbeiten">✏️</button>
+      <button class="icon" onclick="exportPlugin('${p.id}')" title="Exportieren">⬇️</button>
+      <button class="icon del" onclick="deletePlugin('${p.id}')" title="Löschen">🗑️</button>
+      ${Plugins.errors[p.id] ? `<div class="warn">⚠️ ${esc(Plugins.errors[p.id])}</div>` : ''}
+    </li>`).join('') : '<li class="muted">Noch keine Plugins installiert.</li>';
+  $('templateList').innerHTML = TEMPLATES.map(t => `
+    <li><span class="grow"><b>${t.name}</b><br><span class="muted">${t.desc}</span></span>
+    <button class="secondary" style="width:auto" onclick="openTemplate('${t.id}')">Öffnen</button></li>`).join('');
+}
+function openEditor(name, code, id = null) {
+  editingId = id; $('peName').value = name || ''; $('peCode').value = code || '';
+  $('pluginEditor').style.display = 'block'; $('pluginEditor').scrollIntoView({ behavior: 'smooth' });
+}
+const nameFromCode = code => code.match(/@name\s+(.+)/)?.[1].trim() || '';
+function openTemplate(id) { const code = $(id).textContent.trim(); openEditor(nameFromCode(code), code); }
+function editPlugin(id) { const p = db.plugins.find(x => x.id === id); if (p) openEditor(p.name, p.code, id); }
+function togglePlugin(id, enabled) { db.plugins.find(p => p.id === id).enabled = enabled; persist(); toast('App wird neu geladen…'); setTimeout(() => location.reload(), 500); }
+function deletePlugin(id) {
+  const p = db.plugins.find(x => x.id === id);
+  if (!confirm(`Plugin "${p.name}" inkl. seiner Daten löschen?`)) return;
+  db.plugins = db.plugins.filter(x => x.id !== id); delete db.pluginData[id];
+  persist(); location.reload();
+}
+function exportPlugin(id) {
+  const p = db.plugins.find(x => x.id === id);
+  const code = /@name/.test(p.code) ? p.code : `// @name ${p.name}\n${p.code}`;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+  a.download = p.name.replace(/[^\wäöüß-]+/gi, '_').replace(/^_|_$/g, '') + '.js'; a.click();
+}
+$('newPluginBtn').onclick = () => openTemplate('tpl-empty');
+$('peCancel').onclick = () => { $('pluginEditor').style.display = 'none'; editingId = null; };
+$('peCode').addEventListener('keydown', e => {
+  if (e.key !== 'Tab') return; e.preventDefault();
+  const t = e.target, s = t.selectionStart; t.setRangeText('  ', s, t.selectionEnd, 'end');
+});
+$('peSave').onclick = () => {
+  const code = $('peCode').value, name = $('peName').value.trim() || nameFromCode(code) || 'Plugin';
+  try { new AsyncFunction('App', code); } catch (e) { return toast('Syntaxfehler: ' + e.message, 5000); }
+  if (editingId) Object.assign(db.plugins.find(p => p.id === editingId), { name, code });
+  else db.plugins.push({ id: uid(), name, code, enabled: true });
+  persist(); toast('✅ Gespeichert – App wird neu geladen…'); setTimeout(() => location.reload(), 600);
+};
+$('importPluginFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const code = await f.text(); openEditor(nameFromCode(code) || f.name.replace(/\.\w+$/, ''), code);
+  e.target.value = ''; toast('Code prüfen und dann speichern');
+};
+$('aiPluginBtn').onclick = async () => {
+  const desc = $('aiPluginDesc').value.trim();
+  if (!desc) return toast('Beschreibe zuerst, was das Plugin können soll.');
+  const modify = $('pluginEditor').style.display !== 'none' && $('peCode').value.trim();
+  const btn = $('aiPluginBtn'); btn.disabled = true; btn.textContent = '⏳ KI schreibt Code...';
+  try {
+    const prompt = modify
+      ? `Aktueller Plugin-Code:\n\n${$('peCode').value}\n\nÄndere ihn so: ${desc}\nGib den vollständigen neuen Code zurück.`
+      : `Schreibe ein Plugin mit folgender Funktion: ${desc}`;
+    let code = await AI.ask({ system: PLUGIN_SYSTEM_PROMPT, prompt, maxTokens: 8000 });
+    code = code.replace(/^\s*```[a-z]*\s*/i, '').replace(/\s*```\s*$/, '').trim();
+    openEditor(nameFromCode(code), code, modify ? editingId : null);
+    toast('🤖 Fertig – Code prüfen und speichern', 4000);
+  } catch (e) { toast('Fehler: ' + e.message, 5000); }
+  finally { btn.disabled = false; btn.textContent = '✨ Plugin generieren'; }
+};
+$('apiDoc').textContent = API_DOC;
+$('copyDocBtn').onclick = async () => {
+  try { await navigator.clipboard.writeText(PLUGIN_SYSTEM_PROMPT + '\n\nMeine gewünschte Funktion: '); toast('📋 Kopiert – in ChatGPT/Claude/Gemini einfügen und Wunsch ergänzen'); }
+  catch { toast('Kopieren nicht möglich – Text bitte manuell markieren.'); }
+};
+
+// ---------- Rendering ----------
+const macroBars = (s, t) => [['Eiweiß', s.protein, t.protein], ['Kohlenh.', s.carbs, t.carbs], ['Fett', s.fat, t.fat]]
+  .map(([n, v, g]) => `<div class="macro"><span>${n}</span><div class="bar small"><div style="width:${g ? Math.min(100, v / g * 100) : 0}%"></div></div><span>${Math.round(v)} / ${g} g</span></div>`).join('');
+
+function renderSetup() {
+  const steps = [
+    [db.weights.length > 0 && !!db.profile, 'Profil, Gewicht & Ziel festlegen', 'tab-ziel'],
+    [!!secrets[db.settings.provider], 'Kostenlosen Gemini-Key eintragen (für Foto-Analyse)', 'tab-mehr']
+  ];
+  const done = steps.every(s => s[0]);
+  $('setupCard').style.display = done ? 'none' : 'block';
+  $('installHint').style.display = isStandalone() ? 'none' : 'block';
+  if (done) return;
+  $('setupList').innerHTML = steps.map(([ok, txt, tab]) => `<li><span class="grow">${ok ? '✅' : '⬜'} ${txt}</span>${ok ? '' : `<button class="secondary" style="width:auto" onclick="showTab('${tab}')">Los →</button>`}</li>`).join('');
+}
+
+function renderDay() {
+  renderSetup();
+  const isToday = selDate === todayStr();
+  $('dayPick').value = selDate;
+  $('dayTitle').textContent = isToday ? 'Heute' : fmtDate(selDate, { weekday: 'long', day: 'numeric', month: 'long' });
+  $('dayToday').style.display = isToday ? 'none' : 'inline';
+
+  const list = mealsOn(selDate), s = sumMeals(list), t = calcTarget(selDate);
+  if (t) {
+    const rest = t.target - s.kcal;
+    $('remaining').textContent = Math.abs(Math.round(rest));
+    $('remaining').style.color = rest >= 0 ? 'var(--accent)' : 'var(--danger)';
+    $('remainingLabel').textContent = rest >= 0 ? 'kcal übrig' : 'kcal zu viel';
+    $('progress').style.width = Math.min(100, s.kcal / t.target * 100) + '%';
+    $('progress').className = rest < 0 ? 'over' : '';
+    $('sumText').textContent = `${Math.round(s.kcal)} von ${t.target} kcal gegessen`;
+    $('macroText').innerHTML = macroBars(s, t);
+  } else {
+    $('remaining').textContent = Math.round(s.kcal); $('remaining').style.color = '';
+    $('remainingLabel').textContent = 'kcal gegessen – Ziel im Tab 🎯 festlegen';
+    $('progress').style.width = '0%'; $('sumText').textContent = '';
+    $('macroText').innerHTML = s.kcal ? `<p class="sub muted">E ${Math.round(s.protein)} · K ${Math.round(s.carbs)} · F ${Math.round(s.fat)} g</p>` : '';
+  }
+
+  $('mealList').innerHTML = list.length ? list.map(m => `
+    <li><span class="grow" onclick="editMeal('${m.id}')">${m.time ? esc(m.time) + ' · ' : ''}${esc(m.name)}
+      ${(m.protein || m.carbs || m.fat) ? `<br><small class="muted">E ${Math.round(m.protein || 0)} · K ${Math.round(m.carbs || 0)} · F ${Math.round(m.fat || 0)} g</small>` : ''}</span>
+      <b>${m.kcal}</b>&nbsp;kcal
+      <button class="icon" onclick="toggleFavById('${m.id}')">${isFav(m.name) ? '⭐' : '☆'}</button>
+      <button class="icon del" onclick="deleteMeal('${m.id}')">✕</button></li>`).join('')
+    : '<li class="muted">Noch nichts eingetragen.</li>';
+
+  const favs = db.favorites, freq = frequentMeals();
+  $('quickList').innerHTML = (favs.length || freq.length)
+    ? favs.map(f => `<span class="chip"><button onclick="quickAdd('fav','${f.id}')">⭐ ${esc(f.name)} · ${f.kcal}</button><button class="x" onclick="removeFav('${f.id}')">✕</button></span>`).join('')
+      + freq.map((f, i) => `<span class="chip"><button onclick="quickAdd('freq',${i})">🔁 ${esc(f.name)} · ${f.kcal}</button></span>`).join('')
+    : '<span class="muted">Markiere Mahlzeiten mit ☆ als Favorit. Häufig Gegessenes erscheint automatisch.</span>';
+
+  const day = getDay(), wg = waterGoal(), sg = db.settings.stepsGoal || 10000, w = currentWeight();
+  $('waterText').textContent = `${day.water} / ${wg} ml`;
+  $('waterBar').style.width = Math.min(100, day.water / wg * 100) + '%';
+  $('stepsIn').value = day.steps || '';
+  $('stepsText').textContent = `${(day.steps || 0).toLocaleString('de-DE')} / ${sg.toLocaleString('de-DE')} Schritte`
+    + (day.steps && w ? ` · ca. ${Math.round(day.steps * w * 0.0005)} kcal verbrannt` : '');
+  $('stepsBar').style.width = Math.min(100, day.steps / sg * 100) + '%';
+}
+
+function drawChart(id, cfg) {
+  charts[id]?.destroy();
+  const color = getComputedStyle(document.body).color;
+  charts[id] = new Chart($(id), { ...cfg, options: { responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { labels: { color } } }, scales: { x: { ticks: { color } }, y: { ticks: { color } } }, ...(cfg.options || {}) } });
+}
+
+function renderWeights() {
+  const s = weightSeries();
+  $('weightList').innerHTML = [...s].reverse().map(w => `
+    <li><span class="grow">${fmtDate(w.date)}</span><b>${w.kg} kg</b><span class="muted">&nbsp;Trend ${w.trend}</span>
+    <button class="icon del" onclick="deleteWeight('${w.date}')">✕</button></li>`).join('') || '<li class="muted">Noch keine Einträge.</li>';
+
+  let html = '';
+  if (s.length) {
+    const last = s.at(-1), first = s[0], g = db.profile?.goalWeight;
+    html += stat('Aktuell', last.kg + ' kg') + stat('Trendgewicht', last.trend + ' kg');
+    if (s.length >= 2) html += stat('Seit ' + fmtDate(first.date), signed(last.kg - first.kg) + ' kg');
+    if (db.profile?.height) { const bmi = last.trend / (db.profile.height / 100) ** 2; html += stat('BMI', `${round(bmi, 1)} (${bmiLabel(bmi)})`); }
+    const ref = [...s].reverse().find(w => daysBetween(w.date, last.date) >= 14) || (daysBetween(first.date, last.date) >= 5 ? first : null);
+    if (ref) {
+      const rate = (last.trend - ref.trend) / daysBetween(ref.date, last.date) * 7;
+      html += stat('Tempo', signed(rate, 2) + ' kg/Woche');
+      if (g && Math.abs(last.trend - g) > 0.2 && Math.sign(g - last.trend) === Math.sign(rate) && Math.abs(rate) > 0.01)
+        html += stat('Prognose Ziel erreicht', fmtDate(addDays(todayStr(), Math.round((g - last.trend) / rate * 7))));
+    }
+    if (g && s.length >= 2 && first.kg !== g)
+      html += stat('Fortschritt', Math.round(Math.max(0, Math.min(100, (first.kg - last.trend) / (first.kg - g) * 100))) + ' %');
+  }
+  $('weightStats').innerHTML = html;
+
+  if (window.Chart) {
+    const ds = [
+      { label: 'Gewicht', data: s.map(w => w.kg), borderColor: '#94a3b8', backgroundColor: '#94a3b8', showLine: false, pointRadius: 3 },
+      { label: 'Trend', data: s.map(w => w.trend), borderColor: '#16a34a', tension: .3, pointRadius: 0, borderWidth: 3 }];
+    if (db.profile?.goalWeight) ds.push({ label: 'Ziel', data: s.map(() => db.profile.goalWeight), borderColor: '#f59e0b', borderDash: [6, 4], pointRadius: 0 });
+    drawChart('weightChart', { type: 'line', data: { labels: s.map(w => fmtDate(w.date, { day: '2-digit', month: '2-digit' })), datasets: ds } });
+  }
+}
+
+function renderStats() {
+  document.querySelectorAll('#statsRange button').forEach(b => b.classList.toggle('active', +b.dataset.range === statsRange));
+  const end = todayStr();
+  const rows = Array.from({ length: statsRange }, (_, i) => {
+    const d = addDays(end, i - statsRange + 1);
+    return { d, ...sumMeals(mealsOn(d)), target: calcTarget(d)?.target ?? null, ...getDay(d) };
+  });
+  const logged = rows.filter(r => r.kcal > 0);
+  const avgOf = (arr, k) => arr.length ? arr.reduce((a, r) => a + (r[k] || 0), 0) / arr.length : 0;
+  const avgK = avgOf(logged, 'kcal');
+  const wDays = rows.filter(r => r.water > 0), sDays = rows.filter(r => r.steps > 0);
+  const t = calcTarget(end), ws = weightSeries().filter(w => w.date >= rows[0].d);
+
+  let html = stat('Tage protokolliert', `${logged.length} / ${statsRange}`)
+    + stat('Ø Kalorien', logged.length ? Math.round(avgK) + ' kcal' : '–')
+    + stat('Im Kalorienziel', logged.length ? `${logged.filter(r => r.target && r.kcal <= r.target).length} von ${logged.length} Tagen` : '–')
+    + stat('Ø Eiweiß / KH / Fett', logged.length ? `${Math.round(avgOf(logged, 'protein'))} / ${Math.round(avgOf(logged, 'carbs'))} / ${Math.round(avgOf(logged, 'fat'))} g` : '–')
+    + stat('Ø Wasser', wDays.length ? Math.round(avgOf(wDays, 'water')) + ' ml' : '–')
+    + stat('Ø Schritte', sDays.length ? Math.round(avgOf(sDays, 'steps')).toLocaleString('de-DE') : '–');
+  if (ws.length >= 2) html += stat('Gewicht (Trend)', signed(ws.at(-1).trend - ws[0].trend) + ' kg');
+  if (t && logged.length >= 3) html += stat('Erwartetes Tempo', signed((avgK - t.tdee) * 7 / 7700, 2) + ' kg/Woche');
+  $('statsSummary').innerHTML = html;
+
+  if (window.Chart) drawChart('statsChart', {
+    type: 'bar',
+    data: { labels: rows.map(r => fmtDate(r.d, statsRange <= 7 ? { weekday: 'short' } : { day: '2-digit', month: '2-digit' })),
+      datasets: [
+        { type: 'line', label: 'Ziel', data: rows.map(r => r.target), borderColor: '#f59e0b', borderDash: [6, 4], pointRadius: 0, order: 0 },
+        { type: 'bar', label: 'kcal', data: rows.map(r => Math.round(r.kcal)), borderRadius: 4, order: 1,
+          backgroundColor: rows.map(r => r.target && r.kcal > r.target ? '#dc2626' : '#16a34a') }] },
+    options: { onClick: (e, els) => { if (els.length) { selDate = rows[els[0].index].d; showTab('tab-tag'); } } }
+  });
+}
+
+function renderTarget() {
+  const t = calcTarget(todayStr());
+  if (!t) { $('targetInfo').innerHTML = 'Bitte oben alle Felder <b>inklusive aktuellem Gewicht</b> ausfüllen und speichern.'; return; }
+  $('targetInfo').innerHTML = `
+    <div class="big">${t.target} kcal</div>
+    <div class="sub">pro Tag${t.target !== t.base ? ` (Basis ${t.base} kcal + Plugin-Anpassung)` : ''}</div>
+    <div class="stat-grid">${stat('Trendgewicht', t.w + ' kg') + stat('Zielgewicht', db.profile.goalWeight + ' kg')
+      + stat('Grundumsatz', Math.round(t.bmr) + ' kcal') + stat('Gesamtumsatz', Math.round(t.tdee) + ' kcal')
+      + stat('Tage bis Ziel', Math.max(0, t.days)) + stat('Geplantes Tempo', signed(-t.weeklyKg, 2) + ' kg/Woche')}</div>
+    <h2 style="margin-top:14px">Empfohlene Tageswerte</h2>
+    <div class="stat-grid">${stat('Eiweiß', t.protein + ' g') + stat('Fett', t.fat + ' g') + stat('Kohlenhydrate', t.carbs + ' g') + stat('Wasser', waterGoal() + ' ml')}</div>
+    ${t.warnings.map(w => `<div class="warn">${w}</div>`).join('')}`;
+}
+
+function renderAll() {
+  try { renderDay(); } catch (e) { console.error(e); }
+  try {
+    if (activeTab === 'tab-gewicht') renderWeights();
+    if (activeTab === 'tab-stats') renderStats();
+    if (activeTab === 'tab-ziel') renderTarget();
+    if (activeTab === 'tab-plugins') renderPluginManager();
+  } catch (e) { console.error(e); }
+  for (const t of Plugins.tabs) if (t.id === activeTab && t.render) safeRender(t.render, t.body, t.pluginId);
+  for (const c of Plugins.cards) if (c.tabId === activeTab) safeRender(c.render, c.body, c.pluginId);
+  emit('render', { tab: activeTab });
+}
+
+function showTab(id) {
+  activeTab = id;
+  document.querySelectorAll('.tab').forEach(s => s.classList.toggle('active', s.id === id));
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+  if (id === 'tab-mehr') fillSettings();
+  window.scrollTo(0, 0); emit('tab:changed', id); renderAll();
+}
+
+// ---------- UI-Handler ----------
+$('nav').onclick = e => { const b = e.target.closest('button'); if (b?.dataset.tab) showTab(b.dataset.tab); };
+$('dayPrev').onclick = () => setDate(addDays(selDate, -1));
+$('dayNext').onclick = () => setDate(addDays(selDate, 1));
+$('dayPick').onchange = e => e.target.value && setDate(e.target.value);
+$('dayToday').onclick = e => { e.preventDefault(); setDate(todayStr()); };
+
+$('addMealBtn').onclick = () => {
+  const name = $('mName').value.trim(), kcal = parseInt($('mKcal').value);
+  if (!name || isNaN(kcal)) return toast('Bitte Name und Kalorien angeben.');
+  addMeal({ name, kcal, protein: +$('mP').value, carbs: +$('mC').value, fat: +$('mF').value });
+  ['mName', 'mKcal', 'mP', 'mC', 'mF'].forEach(id => $(id).value = '');
+};
+document.querySelectorAll('[data-ml]').forEach(b => b.onclick = () => setDay({ water: Math.max(0, getDay().water + +b.dataset.ml) }));
+$('stepsSave').onclick = () => { setDay({ steps: Math.max(0, parseInt($('stepsIn').value) || 0) }); toast('👟 Gespeichert'); };
+
+$('wDate').value = todayStr();
+$('addWeightBtn').onclick = () => {
+  const date = $('wDate').value, kg = parseFloat(String($('wKg').value).replace(',', '.'));
+  if (!date || !kg) return toast('Bitte Datum und Gewicht angeben.');
+  addWeight(date, kg); $('wKg').value = ''; toast('⚖️ Gespeichert');
+};
+document.querySelectorAll('#statsRange button').forEach(b => b.onclick = () => { statsRange = +b.dataset.range; renderStats(); });
+
+function fillProfile() {
+  const p = db.profile; if (!p) return;
+  $('pSex').value = p.sex; $('pBirth').value = p.birthYear; $('pHeight').value = p.height;
+  $('pActivity').value = p.activity; $('pGoalW').value = p.goalWeight; $('pGoalD').value = p.goalDate;
+}
+$('saveProfileBtn').onclick = () => {
+  const p = { sex: $('pSex').value, birthYear: +$('pBirth').value, height: +$('pHeight').value,
+    activity: +$('pActivity').value, goalWeight: +$('pGoalW').value, goalDate: $('pGoalD').value };
+  if (!p.birthYear || !p.height || !p.goalWeight || !p.goalDate) return toast('Bitte alle Felder ausfüllen.');
+  if (p.goalDate <= todayStr()) return toast('Das Zieldatum muss in der Zukunft liegen.');
+  const cur = parseFloat($('pCurW').value);
+  if (!cur && !db.weights.length) return toast('Bitte dein aktuelles Gewicht eintragen.');
+  if (cur) { db.weights = db.weights.filter(w => w.date !== todayStr()); db.weights.push({ date: todayStr(), kg: round(cur, 1) }); $('pCurW').value = ''; }
+  db.profile = p; commit(); toast('🎯 Ziel gespeichert');
+};
+
+function fillSettings() {
+  $('aiProvider').value = db.settings.provider; updateModelField();
+  $('waterGoalIn').value = db.settings.waterGoal || ''; $('stepsGoalIn').value = db.settings.stepsGoal || '';
+  $('sbUrl').value = secrets.supabaseUrl; $('sbKey').value = secrets.supabaseKey; $('syncId').value = secrets.syncId;
+  $('autoSync').checked = db.settings.autoSync; $('appVersion').textContent = VERSION;
+}
+function updateModelField() {
+  const p = $('aiProvider').value, prov = AI.providers[p];
+  $('aiKey').value = secrets[p] || ''; $('aiModelIn').value = db.settings.models[p] || prov.models[0];
+  $('modelList').innerHTML = prov.models.map(m => `<option value="${m}">`).join(''); $('aiKeyHint').innerHTML = prov.hint;
+}
+$('aiProvider').onchange = updateModelField;
+$('saveAiBtn').onclick = () => {
+  const p = $('aiProvider').value;
+  db.settings.provider = p; db.settings.models[p] = $('aiModelIn').value.trim() || AI.providers[p].models[0];
+  secrets[p] = $('aiKey').value.trim(); saveSecrets(); commit(); toast('✅ KI-Einstellungen gespeichert');
+};
+$('testAiBtn').onclick = async () => {
+  $('saveAiBtn').click();
+  try { const r = await AI.ask({ prompt: 'Antworte nur mit dem Wort: OK' }); toast('✅ Verbindung klappt: ' + r.trim().slice(0, 30)); }
+  catch (e) { toast('❌ ' + e.message, 6000); }
+};
+$('saveGoalsBtn').onclick = () => {
+  db.settings.waterGoal = parseInt($('waterGoalIn').value) || 0;
+  db.settings.stepsGoal = parseInt($('stepsGoalIn').value) || 10000;
+  commit(); toast('✅ Gespeichert');
+};
+$('genSyncId').onclick = () => {
+  if ($('syncId').value && !confirm('Neue Sync-ID erzeugen? Andere Geräte müssen dann die neue ID bekommen.')) return;
+  $('syncId').value = crypto.randomUUID ? crypto.randomUUID() + '-' + uid() : uid() + uid() + uid();
+};
+$('saveSyncBtn').onclick = () => {
+  secrets.supabaseUrl = $('sbUrl').value.trim(); secrets.supabaseKey = $('sbKey').value.trim(); secrets.syncId = $('syncId').value.trim();
+  saveSecrets(); db.settings.autoSync = $('autoSync').checked; persist();
+  toast('✅ Sync-Einstellungen gespeichert'); Sync.auto();
+};
+$('pushBtn').onclick = () => Sync.ready() ? Sync.push().catch(e => Sync.status('❌ ' + e.message)) : toast('Sync zuerst einrichten.');
+$('pullBtn').onclick = () => {
+  if (!Sync.ready()) return toast('Sync zuerst einrichten.');
+  if (confirm('Lokale Daten mit den Cloud-Daten überschreiben?')) Sync.pull(true).catch(e => Sync.status('❌ ' + e.message));
+};
+$('exportBtn').onclick = async () => {
+  const json = JSON.stringify(db, null, 2), name = `kalorientracker-backup-${todayStr()}.json`;
+  const file = new File([json], name, { type: 'application/json' });
+  if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Kalorientracker Backup' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click();
+};
+$('importFile').onchange = async e => {
+  try {
+    const d = JSON.parse(await e.target.files[0].text());
+    if (!confirm('Aktuelle Daten durch das Backup ersetzen?')) return;
+    db = normalizeDB(d); persist(); toast('✅ Import erfolgreich'); setTimeout(() => location.reload(), 600);
+  } catch { toast('❌ Ungültige Datei'); }
+};
+$('reloadBtn').onclick = () => location.reload();
+$('clearCacheBtn').onclick = async () => {
+  if ('caches' in window) for (const k of await caches.keys()) await caches.delete(k);
+  if (navigator.serviceWorker) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+  location.reload();
+};
+$('resetBtn').onclick = () => {
+  if (!confirm('Wirklich ALLE Daten löschen?') || !confirm('Sicher? Das kann nicht rückgängig gemacht werden (außer mit Backup).')) return;
+  localStorage.removeItem(DB_KEY); location.reload();
+};
+
+let lastToday = todayStr();
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  const t = todayStr();
+  if (t !== lastToday) { if (selDate === lastToday) selDate = t; lastToday = t; renderAll(); }
+  Sync.auto();
+});
+
+// ---------- Start ----------
+persist(false);
+navigator.storage?.persist?.().catch(() => {});
+if (SAFE_MODE) $('safeBanner').style.display = 'block';
+fillProfile(); fillSettings(); renderAll();
+(async () => { await loadPlugins(); renderAll(); Sync.auto(); })();
+</script>
+</body>
+</html>
